@@ -1,8 +1,8 @@
 #!/usr/bin/env python
-"""RMS Controller - geocode, hazard, import, list, delete, results and ELT for the RMS / Intelligent Risk Platform, in one app.
+"""RMS Controller - geocode, hazard, import, list, delete, results and PLT / ELT for the RMS / Intelligent Risk Platform, in one app.
 
 Keys come from environment variables (Posit Connect: the Vars tab):  LI_API_KEY, RISKDATA_API_KEY  (and optionally RMS_HOST,
-RC_SAVE_DIR, RC_VERIFY_SSL). No key is shown, logged, saved or exported.
+RMS_RESOURCE_GROUP_ID, RC_SAVE_DIR, RC_VERIFY_SSL). No key is shown, logged, saved or exported.
 
 Each screen lives in rmsc/ui/p_*.py and is imported on its own, so a problem in one screen never takes down the others.
 """
@@ -21,7 +21,6 @@ from rmsc import APP_NAME, APP_VERSION  # noqa: E402
 
 st.set_page_config(page_title=APP_NAME, page_icon=":material/travel_explore:", layout="wide", initial_sidebar_state="collapsed")
 
-NAVY, GOLD = "#14304D", "#B7791F"
 APP_CSS = """
 .stApp, .stApp p, .stApp label, .stApp input, .stApp textarea, .stApp button, .stApp li, .stApp td, .stApp th,
 .stApp h1, .stApp h2, .stApp h3, .stApp h4 { font-family: "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif; }
@@ -34,7 +33,8 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; font-weight: 650; }
 [data-testid^="stBaseButton-primary"] { background: #14304D; border: 1px solid #14304D; border-radius: 6px; }
 [data-testid^="stBaseButton-primary"] p, [data-testid^="stBaseButton-primary"] span { color: #fff !important; font-weight: 600; }
 [data-testid^="stBaseButton-primary"]:hover { background: #1F4A75; border-color: #1F4A75; }
-[data-testid^="stBaseButton-primary"]:disabled { background: rgba(20,48,77,.35); border-color: transparent; }
+[data-testid^="stBaseButton-primary"]:disabled { background: #E3E7EE; border-color: #E3E7EE; }
+[data-testid^="stBaseButton-primary"]:disabled p, [data-testid^="stBaseButton-primary"]:disabled span { color: #7A8497 !important; }
 [data-testid^="stBaseButton-secondary"] { border-radius: 6px; border: 1px solid rgba(128,128,128,.4); }
 div[data-testid="stExpander"] { border: 1px solid rgba(128,128,128,.25); border-radius: 6px; }
 div[data-testid="stExpander"] summary p { font-weight: 600; font-size: .9rem; }
@@ -44,8 +44,8 @@ div[data-testid="stExpander"] summary p { font-weight: 600; font-size: .9rem; }
 .topbar .sp { flex: 1; } .topbar .ctx { font-size: .78rem; opacity: .6; }
 .pg-title { font-size: 1.65rem; font-weight: 650; letter-spacing: -.015em; margin: 8px 0 2px; }
 .pg-sub { font-size: .9rem; opacity: .65; margin-bottom: 14px; }
-.h-sec { font-size: .74rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .7;
-         margin: 18px 0 8px; padding-bottom: 5px; border-bottom: 1px solid rgba(128,128,128,.25); }
+.h-sec { font-size: .74rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .7; margin: 18px 0 8px; padding-bottom: 5px;
+         border-bottom: 1px solid rgba(128,128,128,.25); }
 .kpis { display:flex; gap:12px; flex-wrap:wrap; margin: 6px 0 12px; }
 .kpi { flex: 1 1 150px; border: 1px solid rgba(128,128,128,.28); border-left: 4px solid #14304D; border-radius: 6px; padding: 8px 12px; }
 .kpi .kl { font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; opacity: .65; font-weight: 700; }
@@ -65,22 +65,12 @@ div[data-testid="stExpander"] summary p { font-weight: 600; font-size: .9rem; }
 """
 st.markdown(f"<style>{APP_CSS}</style>", unsafe_allow_html=True)
 
-PAGES = [
-    ("1  Geocoder", "p_geocode"),
-    ("2  Hazards", "p_hazard"),
-    ("3  Import", "p_import"),
-    ("4  EDMs and analyses", "p_lists"),
-    ("5  Bulk delete", "p_delete"),
-    ("6  Location AAL", "p_locaal"),
-    ("7  Results", "p_results"),
-    ("8  PLT, ELT, Remetica", "p_plt"),
-    ("9  Saved files", "p_saved"),
-]
+PAGES = [("1  Geocoder", "p_geocode"), ("2  Hazards", "p_hazard"), ("3  Import", "p_import"), ("4  EDMs and analyses", "p_lists"), ("5  Bulk delete", "p_delete"),
+         ("6  Location AAL", "p_locaal"), ("7  Results", "p_results"), ("8  PLT, ELT, Remetica", "p_plt"), ("9  Saved files", "p_saved")]
 LABELS = [p[0] for p in PAGES]
 ss = st.session_state
 
-st.markdown(f'<div class="topbar"><div class="wm">RMS<i>.</i>Controller</div><div class="sp"></div>'
-            f'<div class="ctx">version {APP_VERSION}</div></div>', unsafe_allow_html=True)
+st.markdown(f'<div class="topbar"><div class="wm">RMS<i>.</i>Controller</div><div class="sp"></div><div class="ctx">version {APP_VERSION}</div></div>', unsafe_allow_html=True)
 
 try:
     from rmsc.ui import common as C
@@ -99,10 +89,9 @@ else:
 if pick is None:                                   # clicking the active segment clears it - go back to the last one
     pick = ss.get("_last_page", LABELS[0])
 ss["_last_page"] = pick
-module = dict(PAGES)[pick]
 
 try:
-    mod = importlib.import_module(f"rmsc.ui.{module}")
+    mod = importlib.import_module(f"rmsc.ui.{dict(PAGES)[pick]}")
 except Exception:                                                             # noqa: BLE001
     st.error(f"The '{pick.strip()}' screen could not be loaded; the other screens are unaffected.")
     st.code("".join(traceback.format_exc().splitlines(True)[-8:]), language=None)
@@ -115,3 +104,5 @@ except Exception as exc:                                                      # 
         raise                                                                 # Streamlit's own reruns / stops
     st.error(f"The '{pick.strip()}' screen hit an error. Your inputs are still on screen; nothing was changed in RMS by this error.")
     st.code("".join(traceback.format_exception_only(type(exc), exc)) + "\n" + "".join(traceback.format_exc().splitlines(True)[-10:]), language=None)
+
+C.request_log()
