@@ -19,6 +19,7 @@ import re
 import time
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Callable, Optional
 from urllib.parse import quote
 
@@ -335,6 +336,52 @@ class GeohazRunner:
         elif job["status"] == "UNREADABLE":
             s["notes"].append(f"{job['portfolio_name']}: RMS gave no readable job status, so it could not be confirmed finished - check the job in RMS")
         self._log(s, f"{job['portfolio_name']}: {job['status']}")
+
+
+# ---------------------------------------------------------------------------------------------- keeping a run so it survives a refresh
+class HazStore:
+    """One small JSON file per hazard run in <save folder>/_hazard_runs/. Holds the plan, layers, job ids and log - never an API key."""
+
+    def __init__(self, roots: list):
+        self.dirs = [Path(r) / "_hazard_runs" for r in roots]
+
+    def put(self, state: dict) -> None:
+        data = json.dumps(state, default=str)
+        for d in self.dirs:
+            try:
+                d.mkdir(parents=True, exist_ok=True)
+                tmp = d / f".{state['id']}.tmp"
+                tmp.write_text(data, encoding="utf-8")
+                tmp.replace(d / f"{state['id']}.json")
+            except OSError:
+                continue
+
+    def get(self, run_id: str) -> Optional[dict]:
+        best = None
+        for d in self.dirs:
+            try:
+                s = json.loads((d / f"{run_id}.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if best is None or s.get("updated_ts", 0) > best.get("updated_ts", 0):
+                best = s
+        return best
+
+    def recent(self, limit: int = 15) -> list:
+        found = {}
+        for d in self.dirs:
+            if not d.exists():
+                continue
+            for f in d.glob("*.json"):
+                try:
+                    s = json.loads(f.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                if s.get("id") and s["id"] not in found:
+                    found[s["id"]] = {"id": s["id"], "edm": s.get("edm", {}).get("name", ""), "status": s.get("status", ""), "created": s.get("created", ""),
+                                      "updated_ts": s.get("updated_ts", 0), "portfolios": len(s.get("plan", [])),
+                                      "done": sum(1 for j in s.get("jobs", []) if j.get("ok") and j.get("status") in FINAL)}
+        return sorted(found.values(), key=lambda r: r["created"], reverse=True)[:limit]
 
 
 # ---------------------------------------------------------------------------------------------- what happened, as tables
