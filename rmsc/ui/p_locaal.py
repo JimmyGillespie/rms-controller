@@ -15,6 +15,18 @@ ss = st.session_state
 XLSX_MAX_ROWS = 50_000          # Excel files of more rows are slow to build; CSV always has everything
 
 
+def zero_fill_aal(df: pd.DataFrame) -> tuple:
+    """Blank AAL values -> 0. A blank means RMS returned no AAL row for that location in that peril / perspective, i.e. no loss.
+    A column with NO values at all is left alone (it would be a column of invented zeros). -> (df, number of cells filled)."""
+    filled = 0
+    for c in [c for c in df.columns if " AAL (" in c]:
+        s = pd.to_numeric(df[c], errors="coerce")
+        if s.notna().any():
+            filled += int(s.isna().sum())
+            df[c] = s.fillna(0.0)
+    return df, filled
+
+
 def render(conn: C.Conn) -> None:
     C.title("AAL and location information", "Pick analyses; get every location with its address, TIV and the AAL for each peril side by side.")
     ids = C.pick_analyses(conn, "la")
@@ -45,11 +57,13 @@ def render(conn: C.Conn) -> None:
                                         progress=lambda f, t: bar.progress(min(max(f, 0.0), 1.0), text=t),
                                         max_rows=int(max_rows) or None, with_details=bool(details), refresh_locations=bool(refresh))
         bar.empty()
+        df, zero_filled = zero_fill_aal(df)                                  # blank AAL -> 0, before any file is built
         stamp = exports.stamp()
         files = {f"location_aal_{stamp}.csv": exports.csv_bytes(df), f"location_aal_log_{stamp}.csv": exports.csv_bytes(log)}
         if len(df) <= XLSX_MAX_ROWS:
             files[f"location_aal_{stamp}.xlsx"] = exports.xlsx_bytes({"Location AAL by Peril": df, "Log": log})
-        ss["la_result"] = {"df": df, "log": log, "ids": ids, "persps": persps, "seconds": round(time.time() - t0, 1), "files": files, "diag": None}
+        ss["la_result"] = {"df": df, "log": log, "ids": ids, "persps": persps, "seconds": round(time.time() - t0, 1), "files": files,
+                           "zero_filled": zero_filled, "diag": None}
     if test and C.need_key(conn, "risk"):
         with st.spinner("Testing..."):
             steps = diagnose_location_aal(conn.risk(), ids[0], persps[0])
@@ -76,6 +90,8 @@ def _show_results() -> None:
         st.warning("Some analyses were skipped or returned no location AAL. The log says why.")
     elif no_detail:
         st.warning("Rows came back without address details - see the log.")
+    if res.get("zero_filled"):
+        st.caption(f"{res['zero_filled']:,} blank AAL value(s) were set to 0: the location had no AAL row for that peril or perspective.")
     with st.expander("Log - one row per analysis and perspective", expanded=bool(len(bad))):
         C.dataframe(log, hide_index=True, **C.STRETCH)
     if df.empty:
