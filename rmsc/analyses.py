@@ -7,6 +7,7 @@ from typing import Callable, Optional
 
 import pandas as pd
 
+from . import search as S
 from .config import DEFAULT_PROTECTED_IDS, DEFAULT_PROTECTED_NAMES
 from .riskdata import RiskData, sort_newest
 
@@ -31,20 +32,10 @@ def _col(df, name):
 
 
 def name_mask(df: pd.DataFrame, terms: list, mode: str = "contains") -> pd.Series:
-    names = _col(df, "analysisName")
+    """Rows whose analysis name matches ANY of the lines. * % and ? are wildcards in every mode (search.py); raises search.QueryError on a bad regex."""
     if not terms:
         return pd.Series(False, index=df.index)
-    mask = pd.Series(False, index=df.index)
-    for t in terms:
-        if mode == "exact":
-            mask |= names.str.lower().eq(t.lower())
-        elif mode == "starts with":
-            mask |= names.str.lower().str.startswith(t.lower())
-        elif mode == "regex":
-            mask |= names.str.contains(t, regex=True, case=False, na=False)
-        else:
-            mask |= names.str.contains(t, regex=False, case=False, na=False)
-    return mask
+    return S.text_mask(_col(df, "analysisName"), terms, mode)
 
 
 def select_analyses(df: pd.DataFrame, *, terms=None, mode="contains", ids=None, edms=None, perils=None, users=None,
@@ -147,17 +138,7 @@ def select_edms(df: pd.DataFrame, terms=None, mode="contains", ids=None) -> pd.D
     """EDMs whose name matches OR whose exposureId is listed."""
     if df is None or df.empty:
         return pd.DataFrame() if df is None else df
-    names = _col(df, "exposureName")
-    mask = pd.Series(False, index=df.index)
-    for t in terms or []:
-        if mode == "exact":
-            mask |= names.str.lower().eq(t.lower())
-        elif mode == "starts with":
-            mask |= names.str.lower().str.startswith(t.lower())
-        elif mode == "regex":
-            mask |= names.str.contains(t, regex=True, case=False, na=False)
-        else:
-            mask |= names.str.contains(t, regex=False, case=False, na=False)
+    mask = S.text_mask(_col(df, "exposureName"), terms or [], mode)           # wildcards work in every mode; raises search.QueryError on a bad regex
     if ids:
         mask |= _col(df, "exposureId").isin({str(i) for i in ids})
     return df[mask].copy()
@@ -214,11 +195,9 @@ def with_search_column(df: pd.DataFrame) -> pd.DataFrame:
     return df.assign(_search=hay)
 
 
-def search(df: pd.DataFrame, text: str) -> pd.DataFrame:
-    text = (text or "").strip().lower()
-    if not text or df is None or df.empty or "_search" not in df.columns:
-        return df
-    return df[df["_search"].str.contains(re.escape(text), na=False)]
+def search(df: pd.DataFrame, text: str, mode: str = "contains") -> pd.DataFrame:
+    """The search box: words (AND), wildcards, "phrases", -not, a|b, field:value (see search.py). An empty box returns the list unchanged."""
+    return S.search_frame(df, text, mode)[0]
 
 
 def merge_new(base: pd.DataFrame, new_items_df: pd.DataFrame) -> pd.DataFrame:
