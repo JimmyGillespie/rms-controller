@@ -1,6 +1,5 @@
 """Run in the folder you are about to deploy:  python tools/check_deploy.py [folder]
-Fails if anything manifest.json lists is missing or changed. 'No such file or directory: requirements.txt' on Posit Connect means the deployed
-folder did not have requirements.txt at its TOP level (usually the ZIP was unpacked, or pushed, one folder too high)."""
+Fails if anything manifest.json lists is missing or changed."""
 import hashlib
 import json
 import sys
@@ -17,6 +16,6 @@ changed = [f for f, v in m["files"].items() if (root / f).exists() and hashlib.m
 entry = m["metadata"]["entrypoint"] + ".py"
 if missing or changed or not (root / entry).exists():
     print("MISSING:", missing or "none")
-    print("CHANGED since the manifest was made:", changed or "none")
+    print("CHANGED since the manifest was made (run tools/make_manifest.py):", changed or "none")
     sys.exit(1)
 print(f"OK - {len(m['files'])} files present and matching; entrypoint {entry}; requirements.txt at the top level: {(root / 'requirements.txt').exists()}")
