@@ -1,0 +1,8 @@
+streamlit>=1.40
+pandas>=2.0
+requests>=2.31
+openpyxl>=3.1
+altair>=5.0
+pydeck>=0.9
+cryptography>=42.0
+tornado>=6.0.3,!=6.5.0,<7

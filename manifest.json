@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "locale": "English_United Kingdom.1252",
+  "metadata": {
+    "appmode": "python-streamlit",
+    "entrypoint": "streamlit_app"
+  },
+  "python": {
+    "version": "3.11.9",
+    "package_manager": {
+      "name": "pip",
+      "version": "21.3.1",
+      "package_file": "requirements.txt"
+    }
+  },
+  "files": {
+    "streamlit_app.py": {
+      "checksum": "e1b9f7e2b06fff65cd600a8533a60621"
+    },
+    "requirements.txt": {
+      "checksum": "4eb8056ac0096e2f14d48c460d94fb0b"
+    },
+    "rmsc/__init__.py": {
+      "checksum": "35e17ab0b0ded97ca2791a338515f6ee"
+    },
+    "rmsc/analyses.py": {
+      "checksum": "14faa5445c3d84571d352dadaf3c043b"
+    },
+    "rmsc/charts.py": {
+      "checksum": "b1caa235bb3581834f3f4f512c66f72e"
+    },
+    "rmsc/config.py": {
+      "checksum": "ff801c32cf12a3a524c4588eb718fb56"
+    },
+    "rmsc/exports.py": {
+      "checksum": "90d04df49a5f9e14d58be3b6f80f9d1e"
+    },
+    "rmsc/http.py": {
+      "checksum": "e712fea13b05c3585e3d2506b62ece98"
+    },
+    "rmsc/importer.py": {
+      "checksum": "c9a7d3fba8603d3cc2cc746df57f938e"
+    },
+    "rmsc/keys.py": {
+      "checksum": "8bd0749b816f219029bf4ae0a856341f"
+    },
+    "rmsc/li.py": {
+      "checksum": "8361adcfd7ddcfb7f129df39da3596cb"
+    },
+    "rmsc/perils.py": {
+      "checksum": "7a2f5f35bc8e00682be45cd184141336"
+    },
+    "rmsc/plt.py": {
+      "checksum": "4be2113f01952f0440d4eecbc3fd71fb"
+    },
+    "rmsc/riskdata.py": {
+      "checksum": "1b36f8d6e77a6f549bf629ce925f7162"
+    },
+    "rmsc/running.py": {
+      "checksum": "bcd814374e0f50db43dc187531501423"
+    },
+    "rmsc/saver.py": {
+      "checksum": "0c9048d74f0c0dbcd979d3fccb24b356"
+    },
+    "rmsc/ui/__init__.py": {
+      "checksum": "99c4bfdb1f85cf969cc05cba05bb54bb"
+    },
+    "rmsc/ui/common.py": {
+      "checksum": "bafa6d2438a0c50ac3b50425b95917df"
+    },
+    "rmsc/ui/p_delete.py": {
+      "checksum": "2d7aa5beebfb686bd1fe730dbcdba3ef"
+    },
+    "rmsc/ui/p_geocode.py": {
+      "checksum": "9b9fc8937e0af98f86520435451fb03f"
+    },
+    "rmsc/ui/p_hazard.py": {
+      "checksum": "fbec24c05f20396ff3d1766af2f67aeb"
+    },
+    "rmsc/ui/p_import.py": {
+      "checksum": "abb0fb6e02f26a2f01fe5a4fcdfd5ab6"
+    },
+    "rmsc/ui/p_lists.py": {
+      "checksum": "c34b37a7e94ff32064780553aacd8880"
+    },
+    "rmsc/ui/p_locaal.py": {
+      "checksum": "23fbb9c429f9c2e354be12de0cd52ad4"
+    },
+    "rmsc/ui/p_plt.py": {
+      "checksum": "ec6865624418b215131c3143104df544"
+    },
+    "rmsc/ui/p_results.py": {
+      "checksum": "181c20c46ac10bb4a8011554198ba522"
+    },
+    "rmsc/ui/p_run.py": {
+      "checksum": "9a6cb330b2d922aabec676c4ad5071ca"
+    },
+    "rmsc/ui/p_saved.py": {
+      "checksum": "1e6279d8cc66703b53a013da8d849fd6"
+    }
+  },
+  "environment": {
+    "image": "amtprdacrk8s01.azurecr.io/content-pro-krb-r4.3.1-p3.11.9-q1.5.57-ubuntu2204:posit-connect-pkg-resources-fix.latest"
+  }
+}
