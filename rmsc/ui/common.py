@@ -1,4 +1,4 @@
-"""Shared Streamlit helpers: connection + saved keys, layout pieces, safe tables, download cards, the shared analyses list, the map."""
+"""Shared Streamlit helpers: connection + saved keys, layout pieces, safe tables, download cards, the search bar, the shared analyses list, the map."""
 from __future__ import annotations
 
 import hashlib
@@ -15,6 +15,7 @@ import streamlit as st
 
 from .. import analyses as an
 from .. import exports
+from .. import search as S
 from ..config import DEFAULT_HOST, DISPLAY_ROWS, clean_key, env_lookup, fingerprint, redact
 from ..http import Http
 from ..keys import NAMES, KeyStore, user_from_headers
@@ -403,15 +404,67 @@ def created_text(df: pd.DataFrame) -> pd.Series:
     return df["created"].dt.strftime("%d/%m/%Y %H:%M").fillna("") if "created" in df.columns else pd.Series("", index=df.index)
 
 
+# ---------------------------------------------------------------------------------------------- the search bar
+SEARCH_PLACEHOLDER = 'Quote*    flood|wind    -test    edm:Prop*    id:2889629    "US County"'
+SELECT_ALL_MAX = 200
+KIND_CHOICES = {"all": "All", "single": "Single analyses", "groups": "Groups only"}
+
+
+def _keep_valid(key: str, options: list) -> None:
+    """A multiselect whose saved choice is no longer in the list (after a reload) would raise: drop the stale values first."""
+    if key in ss:
+        ss[key] = [v for v in ss[key] if v in options]
+
+
+def search_controls(df: pd.DataFrame, key: str, *, sort: bool = True, filters: bool = True) -> tuple:
+    """The search box, the 'Match' choice, a sort and the column filters for the analyses list. -> (rows that match, the parsed query).
+    The widgets are keyed <key>_q, _mode, _sort, _edm, _peril, _user, _status, _engine, _kind, _usedates, _from, _to."""
+    c1, c2, c3 = st.columns([4, 1.3, 1.7])
+    text = c1.text_input("Search name, EDM, peril, user or ID", key=f"{key}_q", placeholder=SEARCH_PLACEHOLDER,
+                         help="Every word must match. * ? and % are wildcards (Quote* starts with Quote), -word leaves it out, a|b means either, "
+                              'edm:Prop* looks in one field, "two words" keeps them together. Open "Search tips" for the full list.')
+    mode = c2.selectbox("Match", S.MODES, key=f"{key}_mode", help="How a plain word is matched. A word with * ? or % always has to match the whole value.")
+    how = c3.selectbox("Sort", list(S.SORTS), format_func=S.SORTS.get, key=f"{key}_sort") if sort else "newest"
+    with st.expander("Search tips"):
+        st.markdown(S.SYNTAX_HELP)
+    opts = {}
+    if filters:
+        fac = S.facets(df)
+        names = {"edm": "edms", "peril": "perils", "user": "users", "status": "statuses", "engine": "engines"}
+        for n, f in names.items():
+            _keep_valid(f"{key}_{n}", fac[f])
+        with st.expander("Filters", expanded=any(ss.get(f"{key}_{n}") for n in names) or ss.get(f"{key}_kind", KIND_CHOICES["all"]) != KIND_CHOICES["all"]
+                         or bool(ss.get(f"{key}_usedates"))):
+            a, b, c = st.columns(3)
+            opts["edms"] = a.multiselect("EDM", fac["edms"], key=f"{key}_edm")
+            opts["perils"] = b.multiselect("Peril", fac["perils"], key=f"{key}_peril")
+            opts["users"] = c.multiselect("Created by", fac["users"], key=f"{key}_user")
+            d, e, f = st.columns(3)
+            opts["statuses"] = d.multiselect("Status", fac["statuses"], key=f"{key}_status")
+            opts["engines"] = e.multiselect("Engine", fac["engines"], key=f"{key}_engine")
+            kind_label = f.radio("Show", list(KIND_CHOICES.values()), horizontal=True, key=f"{key}_kind")
+            opts["kind"] = next(k for k, v in KIND_CHOICES.items() if v == kind_label)
+            if st.checkbox("Limit by created date", key=f"{key}_usedates"):
+                g1, g2 = st.columns(2)
+                opts["created_from"], opts["created_to"] = g1.date_input("From", key=f"{key}_from"), g2.date_input("To", key=f"{key}_to")
+    view, q = S.filter_analyses(df, text, mode, sort=how, **opts)
+    if q.error:
+        st.warning(q.error)
+    elif (text or "").strip():
+        st.caption("Searching for: " + q.describe())
+    for note in q.notes:
+        st.caption(note)
+    return view, q
+
+
 def pick_analyses(conn: Conn, key: str, multi: bool = True, height: int = 300) -> list:
     """Pick analyses from the shared list (or paste IDs). -> long analysisId strings, in the order picked."""
     df = analyses_loader(conn, key)
     ids: list = []
     if df is not None and not df.empty:
-        q = st.text_input("Search name, EDM, peril, user or ID", key=f"{key}_q", placeholder="e.g. Quote_1, EDM-A, Earthquake")
-        view = an.search(df, q)
+        view, _q = search_controls(df, key)
         shown = view.head(1500)
-        st.caption(f"{len(view):,} match" + (f" - showing the newest {len(shown):,}; search to narrow" if len(view) > len(shown) else "") +
+        st.caption(f"{len(view):,} of {len(df):,} match" + (f" - showing the first {len(shown):,}; search or filter to narrow" if len(view) > len(shown) else "") +
                    ". Select " + ("one or more rows." if multi else "one row."))
         table = shown[[c for c in PICK_COLS if c in shown.columns]].copy()
         table.insert(0, "Created", created_text(shown))
@@ -419,6 +472,14 @@ def pick_analyses(conn: Conn, key: str, multi: bool = True, height: int = 300) -
                           height=height, column_config=numeric_cfg(table), **STRETCH)
         rows = list(getattr(getattr(ev, "selection", None), "rows", []) or [])
         ids = [str(shown.iloc[i]["analysisId"]) for i in rows if i < len(shown)]
+        if multi and len(view):
+            more = len(view) > SELECT_ALL_MAX
+            if st.checkbox(f"Use all {len(view):,} matching analyses" + (f" (the first {SELECT_ALL_MAX})" if more else ""), key=f"{key}_all",
+                           help="Takes every analysis the search and filters show, instead of ticking rows."):
+                every = [str(i) for i in view["analysisId"].head(SELECT_ALL_MAX)]
+                ids = list(dict.fromkeys(ids + every))
+                if more:
+                    st.warning(f"{len(view):,} analyses match; only the first {SELECT_ALL_MAX} are used. Narrow the search to choose which.")
     if multi:
         pasted = st.text_input("...or paste analysis IDs (long analysisId, or the short appAnalysisId)", key=f"{key}_paste", placeholder="2889629, 2888000")
         long_ids = set(df["analysisId"].astype(str)) if df is not None and "analysisId" in df else set()
