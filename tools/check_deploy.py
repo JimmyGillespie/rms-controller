@@ -17,6 +17,6 @@ changed = [f for f, v in m["files"].items() if (root / f).exists() and hashlib.m
 entry = m["metadata"]["entrypoint"] + ".py"
 if missing or changed or not (root / entry).exists():
     print("MISSING:", missing or "none")
-    print("CHANGED since the manifest was made (run tools/make_manifest.py):", changed or "none")
+    print("CHANGED since the manifest was made:", changed or "none")
     sys.exit(1)
 print(f"OK - {len(m['files'])} files present and matching; entrypoint {entry}; requirements.txt at the top level: {(root / 'requirements.txt').exists()}")
