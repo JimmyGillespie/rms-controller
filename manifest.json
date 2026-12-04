@@ -21,10 +21,10 @@
       "checksum": "4eb8056ac0096e2f14d48c460d94fb0b"
     },
     "rmsc/__init__.py": {
-      "checksum": "35e17ab0b0ded97ca2791a338515f6ee"
+      "checksum": "4d773857ff791d2be4393b09d8999e19"
     },
     "rmsc/analyses.py": {
-      "checksum": "14faa5445c3d84571d352dadaf3c043b"
+      "checksum": "2bfefe6b84956898b2e6130d8ba3ee6c"
     },
     "rmsc/charts.py": {
       "checksum": "b1caa235bb3581834f3f4f512c66f72e"
@@ -34,6 +34,9 @@
     },
     "rmsc/exports.py": {
       "checksum": "90d04df49a5f9e14d58be3b6f80f9d1e"
+    },
+    "rmsc/geohaz.py": {
+      "checksum": "ebd1da6d8df41cf7c7491abb319d3f34"
     },
     "rmsc/http.py": {
       "checksum": "e712fea13b05c3585e3d2506b62ece98"
@@ -62,26 +65,29 @@
     "rmsc/saver.py": {
       "checksum": "0c9048d74f0c0dbcd979d3fccb24b356"
     },
+    "rmsc/search.py": {
+      "checksum": "a381ce51a41dd5ccc9bc9ed38d5b025f"
+    },
     "rmsc/ui/__init__.py": {
       "checksum": "99c4bfdb1f85cf969cc05cba05bb54bb"
     },
     "rmsc/ui/common.py": {
-      "checksum": "bafa6d2438a0c50ac3b50425b95917df"
+      "checksum": "b15aea861e5f04bf6d36936d4d593e3d"
     },
     "rmsc/ui/p_delete.py": {
-      "checksum": "2d7aa5beebfb686bd1fe730dbcdba3ef"
+      "checksum": "f5dbd95144c02444a7ab1c83a0b787e8"
     },
     "rmsc/ui/p_geocode.py": {
       "checksum": "9b9fc8937e0af98f86520435451fb03f"
     },
     "rmsc/ui/p_hazard.py": {
-      "checksum": "fbec24c05f20396ff3d1766af2f67aeb"
+      "checksum": "f09e921ef6045239451092ae52ac53b2"
     },
     "rmsc/ui/p_import.py": {
       "checksum": "abb0fb6e02f26a2f01fe5a4fcdfd5ab6"
     },
     "rmsc/ui/p_lists.py": {
-      "checksum": "c34b37a7e94ff32064780553aacd8880"
+      "checksum": "1473a56e131c4d50ece2cfb4c949d9a5"
     },
     "rmsc/ui/p_locaal.py": {
       "checksum": "23fbb9c429f9c2e354be12de0cd52ad4"
