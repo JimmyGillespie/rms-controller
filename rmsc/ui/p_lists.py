@@ -1,4 +1,4 @@
-"""4 - All EDMs and analyses in a list (analyses newest created first)."""
+"""4 - All EDMs and analyses in a list (analyses newest created first by default)."""
 from __future__ import annotations
 
 import pandas as pd
@@ -6,6 +6,7 @@ import streamlit as st
 
 from .. import analyses as an
 from .. import exports
+from .. import search as S
 from ..config import redact
 from ..riskdata import edms_frame
 from . import common as C
@@ -14,7 +15,7 @@ ss = st.session_state
 
 
 def render(conn: C.Conn) -> None:
-    C.title("EDMs and analyses", "Everything in the tenant as a searchable list you can download. Analyses are newest created first.")
+    C.title("EDMs and analyses", "Everything in the tenant as a searchable, filterable list you can download. Analyses are newest created first.")
     if st.radio("Show", ["Analyses", "EDMs"], horizontal=True, key="lst_kind") == "EDMs":
         _edms(conn)
     else:
@@ -45,8 +46,15 @@ def _edms(conn: C.Conn) -> None:
     c1.caption(f"{len(df):,} EDMs loaded {ss.get('edms_loaded', '')}" if df is not None else "Not loaded yet.")
     if df is None:
         return
-    q = st.text_input("Search", key="lst_edm_q", placeholder="EDM name or ID")
-    view = df if not q.strip() else df[df.astype(str).apply(lambda col: col.str.contains(q.strip(), case=False, regex=False, na=False)).any(axis=1)]
+    s1, s2 = st.columns([5, 1.4])
+    q = s1.text_input("Search EDM name or ID", key="lst_edm_q", placeholder="Amtrust*    -old    name:*Q3*    id:155874",
+                      help="Every word must match. * ? and % are wildcards, -word leaves it out, a|b means either, id:155874 is that ID exactly.")
+    mode = s2.selectbox("Match", S.MODES, key="lst_edm_mode")
+    view, query = S.search_edms(df, q, mode)
+    if query.error:
+        st.warning(query.error)
+    elif q.strip():
+        st.caption("Searching for: " + query.describe())
     st.caption(f"{len(view):,} of {len(df):,} shown")
     C.dataframe(view, hide_index=True, height=480, column_config=C.numeric_cfg(view), **C.STRETCH)
     stamp = exports.stamp()
@@ -59,19 +67,8 @@ def _analyses(conn: C.Conn) -> None:
     df = C.analyses_loader(conn, "lst")
     if df is None or df.empty:
         return
-    f1, f2, f3, f4 = st.columns([2, 2, 2, 1.3])
-    q = f1.text_input("Search name, EDM, peril, user or ID", key="lst_an_q")
-    edms = f2.multiselect("EDM", sorted(df["exposureName"].dropna().astype(str).unique()) if "exposureName" in df else [], key="lst_an_edm")
-    perils = f3.multiselect("Peril", sorted(df["peril"].dropna().astype(str).unique()) if "peril" in df else [], key="lst_an_peril")
-    groups = f4.checkbox("Include groups", value=True, key="lst_an_groups")
-    view = an.search(df, q)
-    if edms:
-        view = view[view["exposureName"].astype(str).isin(edms)]
-    if perils:
-        view = view[view["peril"].astype(str).isin(perils)]
-    if not groups and "isGroup" in view:
-        view = view[~view["isGroup"].astype(str).str.lower().eq("true")]
-    st.caption(f"{len(view):,} of {len(df):,} shown, newest created first")
+    view, query = C.search_controls(df, "lst_an")
+    st.caption(f"{len(view):,} of {len(df):,} shown")
     shown = view.head(C.DISPLAY_ROWS).drop(columns=["_search", "created"], errors="ignore")
     shown.insert(0, "Created", C.created_text(view.head(C.DISPLAY_ROWS)))
     C.dataframe(shown, hide_index=True, height=520, column_config=C.numeric_cfg(shown), **C.STRETCH)
@@ -82,5 +79,5 @@ def _analyses(conn: C.Conn) -> None:
     full = view.drop(columns=["_search", "created"], errors="ignore")
     C.downloads("Analysis list", f"{len(view)}_analyses", {f"analyses_{stamp}.csv": exports.csv_bytes(full),
                                                            f"RMS_Analyses_All_{stamp}.csv": exports.csv_bytes(an.analyses_macro_layout(view), bom=False)},
-                {"rows": len(view), "search": q, "edms": edms, "perils": perils}, key="lst_an_dl")
+                {"rows": len(view), "search": ss.get("lst_an_q", "")}, key="lst_an_dl")
     st.caption("RMS_Analyses_All_*.csv has the same columns as your GetAllAnalysis script and macro.")
