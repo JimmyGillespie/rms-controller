@@ -1,4 +1,5 @@
-"""Write manifest.json (md5 of every deploy file) for Posit Connect:  python tools/make_manifest.py"""
+
+"""Write manifest.json (md5 of every deploy file) for Posit Connect:  python tools/make_manifest.py   (run in the project folder, after copying files in)"""
 import hashlib
 import json
 from pathlib import Path
