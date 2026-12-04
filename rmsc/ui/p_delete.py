@@ -6,11 +6,13 @@ import streamlit as st
 
 from .. import analyses as an
 from .. import exports
+from .. import search as S
 from ..config import DEFAULT_PROTECTED_IDS, DEFAULT_PROTECTED_NAMES
 from . import common as C
 from .p_lists import load_edms
 
 ss = st.session_state
+WILDCARD_HELP = "Use * or % for any characters and ? for one: Quote_* matches every name that starts with Quote_. With a wildcard the whole name must match."
 
 
 def render(conn: C.Conn) -> None:
@@ -35,11 +37,11 @@ def _analyses(conn: C.Conn) -> None:
         return
     C.section("1. Choose what to delete")
     c1, c2 = st.columns(2)
-    names_txt = c1.text_area("Names (one per line)", key="del_names", height=110, placeholder="Test_\nQuote_1: PORTFOLIO", help="Matches the analysis name. Several lines = any of them.")
+    names_txt = c1.text_area("Names (one per line)", key="del_names", height=110, placeholder="Test_*\nQuote_1: PORTFOLIO*", help="Matches the analysis name. Several lines = any of them. " + WILDCARD_HELP)
     ids_txt = c2.text_area("Analysis IDs (any layout)", key="del_ids", height=110, placeholder="2889629, 2888000\n74262", help="Matches the long analysisId or the short appAnalysisId.")
     m1, m2 = st.columns([1.3, 3])
-    mode = m1.selectbox("Name match", ["contains", "starts with", "exact", "regex"], key="del_mode")
-    m2.caption("A row is selected when its name matches OR its ID is listed. The filters below then narrow it down (AND).")
+    mode = m1.selectbox("Name match", S.MODES, key="del_mode")
+    m2.caption("A row is selected when its name matches OR its ID is listed. The filters below then narrow it down (AND). " + WILDCARD_HELP)
     f1, f2, f3, f4 = st.columns(4)
     edms = f1.multiselect("Only in EDM", sorted(df["exposureName"].dropna().astype(str).unique()) if "exposureName" in df else [], key="del_edm")
     perils = f2.multiselect("Only peril", sorted(df["peril"].dropna().astype(str).unique()) if "peril" in df else [], key="del_peril")
@@ -53,13 +55,18 @@ def _analyses(conn: C.Conn) -> None:
     with st.expander("Protected analyses (never deleted from here)"):
         prot_ids = an.parse_ids(st.text_area("Protected IDs", value="\n".join(sorted(DEFAULT_PROTECTED_IDS)), key="del_prot_ids", height=70))
         prot_names = an.parse_lines(st.text_area("Protected names", value="\n".join(sorted(DEFAULT_PROTECTED_NAMES)), key="del_prot_names", height=70))
-        st.caption("The default is the in-force portfolio analysis used for marginal impact.")
+        st.caption("The default is the in-force portfolio analysis used for marginal impact. Protected names are matched exactly.")
     if not (terms or ids or edms or perils or users or use_dates):
         st.info("Enter a name or ID (or choose a filter) to build the list. Nothing is selected by default.")
         _last("analysis")
         return
-    sel = an.select_analyses(df.drop(columns=["_search"], errors="ignore"), terms=terms, mode=mode, ids=ids, edms=edms, perils=perils, users=users,
-                             created_from=d_from, created_to=d_to)
+    try:
+        sel = an.select_analyses(df.drop(columns=["_search"], errors="ignore"), terms=terms, mode=mode, ids=ids, edms=edms, perils=perils, users=users,
+                                 created_from=d_from, created_to=d_to)
+    except S.QueryError as exc:
+        st.warning(str(exc))
+        _last("analysis")
+        return
     if sel.empty:
         st.warning("Nothing matches.")
         _last("analysis")
@@ -124,9 +131,10 @@ def _edms(conn: C.Conn) -> None:
         return
     C.section("1. Choose what to delete")
     a, b = st.columns(2)
-    names_txt = a.text_area("EDM names (one per line)", key="del_edm_names", height=110, placeholder="EDM_Test_\nOld_EDM_Y25")
+    names_txt = a.text_area("EDM names (one per line)", key="del_edm_names", height=110, placeholder="EDM_Test_*\nOld_EDM_Y25", help=WILDCARD_HELP)
     ids_txt = b.text_area("EDM IDs (exposureId, any layout)", key="del_edm_ids", height=110, placeholder="155874\n78116, 81244")
-    mode = st.selectbox("Name match", ["contains", "starts with", "exact", "regex"], key="del_edm_mode")
+    mode = st.selectbox("Name match", S.MODES, key="del_edm_mode")
+    st.caption(WILDCARD_HELP)
     with st.expander("Protected EDMs (never deleted from here)"):
         prot_names = an.parse_lines(st.text_area("Protected names", key="del_edm_pnames", height=70))
         prot_ids = an.parse_ids(st.text_area("Protected IDs", key="del_edm_pids", height=70))
@@ -135,7 +143,12 @@ def _edms(conn: C.Conn) -> None:
         st.info("Enter a name or an ID to build the list. Nothing is selected by default.")
         _last("edm")
         return
-    sel = an.select_edms(df, terms, mode, ids)
+    try:
+        sel = an.select_edms(df, terms, mode, ids)
+    except S.QueryError as exc:
+        st.warning(str(exc))
+        _last("edm")
+        return
     if sel.empty:
         st.warning("Nothing matches.")
         _last("edm")
